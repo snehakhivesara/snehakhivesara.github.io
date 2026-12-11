@@ -21,6 +21,29 @@ const esc = (s) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+// ==text== in content.js becomes a hand-drawn underline on the website (plain text in the PDF)
+const plain = (s) => String(s == null ? "" : s).replace(/==(.+?)==/g, "$1");
+function wobble(w, seed) {
+  // deterministic, slightly uneven line across the word, ending in a small flick
+  let x = 0, r = seed * 9301 + 49297;
+  const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  const n = Math.max(3, Math.round(w / 22));
+  let d = `M${(rnd() * 2 - 1).toFixed(1)} ${(4 + rnd() * 2).toFixed(1)}`;
+  for (let i = 1; i <= n; i++) {
+    x = (w * i) / n;
+    d += ` Q${(x - w / n / 2).toFixed(1)} ${(3.5 + rnd() * 2.5).toFixed(1)} ${x.toFixed(1)} ${(3.8 + rnd() * 2.2).toFixed(1)}`;
+  }
+  return d + ` q${(3 + rnd() * 1.5).toFixed(1)} -${(1.4 + rnd() * 0.5).toFixed(1)} ${(5.5 + rnd()).toFixed(1)} -${(2.6 + rnd() * 0.5).toFixed(1)}`;
+}
+let markSeed = 1;
+function scribble(text) {
+  const w = Math.round(text.length * 8.6);
+  const seed = markSeed++;
+  const a = wobble(w, seed), b = wobble(w, seed + 101), c = wobble(w, seed + 211);
+  return `<mark class="scribble">${text}<svg viewBox="0 0 ${w} 10" preserveAspectRatio="none" aria-hidden="true"><path d="${a}" pathLength="1"><animate attributeName="d" values="${a};${b};${c};${a}" dur="${(7 + (seed % 4)).toFixed(1)}s" repeatCount="indefinite" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1"/></path></svg></mark>`;
+}
+const rich = (s) => esc(s).replace(/==(.+?)==/g, (m, t) => scribble(t));
+
 const urlLabel = (u) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 function chip(item) {
@@ -30,10 +53,16 @@ function chip(item) {
   if (item.cd) vars.push(`--cd:${item.cd}`);
   if (item.inkd) vars.push(`--inkd:${item.inkd}`);
   const style = vars.length ? ` style="${vars.join(";")}"` : "";
-  return `<li class="chip"${style}>${esc(item.n)}</li>`;
+  return `<li class="chip pop"${style}>${esc(item.n)}</li>`;
 }
 
 /* ---------------- Website ---------------- */
+function taglineTitle() {
+  const words = C.titleSwap || [];
+  if (words.length < 2 || !C.title.includes(words[0])) return `<strong aria-hidden="true">${esc(C.title)}</strong>`;
+  const [before, after] = C.title.split(words[0]);
+  return `<strong aria-hidden="true">${esc(before)}<span class="swap-slot"><span class="swap" data-words="${esc(words.join("|"))}">${esc(words[0])}</span></span>${esc(after)}</strong>`;
+}
 function buildSite() {
   const fullTitle = `${C.name} | ${C.title} & ${C.subtitle}, ${C.location.split(",")[0]}`;
   const year = new Date().getFullYear();
@@ -57,12 +86,12 @@ function buildSite() {
       const points = w.points && w.points.length
         ? `
           <ul class="points">
-            ${w.points.map((p) => `<li>${esc(p)}</li>`).join("\n            ")}
+            ${w.points.map((p) => `<li>${rich(p)}</li>`).join("\n            ")}
           </ul>`
         : "";
       const notes = w.highlights && w.highlights.length
         ? `
-          <div class="note-rail" aria-hidden="true"><aside class="note"><p class="note-title">Highlights</p><ul>${w.highlights
+          <div class="note-rail" aria-hidden="true"><aside class="note pop"><p class="note-title">highlights</p><ul>${w.highlights
             .map((h) => `<li>${esc(h)}</li>`)
             .join("")}</ul></aside></div>`
         : "";
@@ -82,7 +111,7 @@ function buildSite() {
           ${p.meta ? `<p class="org">${esc(p.meta)}</p>` : ""}${p.stack && p.stack.length ? `
           <div class="stack"><span class="stack-label">Stack</span><ul class="chips">${p.stack.map(chip).join("")}</ul></div>` : ""}
           <ul class="points">
-            ${p.points.map((x) => `<li>${esc(x)}</li>`).join("\n            ")}
+            ${p.points.map((x) => `<li>${rich(x)}</li>`).join("\n            ")}
           </ul>
         </article>`)
     .join("");
@@ -141,6 +170,10 @@ function buildSite() {
   <link rel="canonical" href="${esc(C.siteUrl)}">` : ""}
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23a3401c'/%3E%3Ctext x='16' y='22' font-family='system-ui,sans-serif' font-size='15' font-weight='700' fill='%23fbfaf7' text-anchor='middle'%3ESK%3C/text%3E%3C/svg%3E">
+  <script>document.documentElement.classList.add("js")</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam&display=swap">
   <link rel="stylesheet" href="assets/style.css">
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
 </head>
@@ -149,21 +182,21 @@ function buildSite() {
   <div class="page">
     <header>
       <h1>${esc(C.name)}</h1>
-      <p class="tagline"><strong>${esc(C.title)}</strong><span class="sep" aria-hidden="true"> / </span>${esc(C.subtitle)}<span class="sep" aria-hidden="true"> / </span>${esc(C.location)}</p>
+      <p class="tagline"><span class="sr-only">${esc(C.title)}</span>${taglineTitle()}<span class="sep" aria-hidden="true"> / </span>${esc(C.subtitle)}<span class="sep" aria-hidden="true"> / </span>${esc(C.location)}</p>
     </header>
 
     <nav aria-label="Sections">
-      <a href="#skills">Skills</a>
-      <a href="#work">Work</a>${hasProjects ? `
-      <a href="#projects">Projects</a>` : ""}
-      <a href="#education">Education</a>
-      <a href="#contact">Contact</a>
-      <a class="resume" href="${esc(C.resume.file)}" download title="Download resume (PDF)"><i></i><i></i><i></i><i></i><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v7.5M3.6 5.8 7 9.2l3.4-3.4M2 12.5h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Resume</span><span class="resume-tag" aria-hidden="true">${esc(C.resume.tag)}</span></a>
+      <a class="pop" href="#skills">Skills</a>
+      <a class="pop" href="#work">Work</a>${hasProjects ? `
+      <a class="pop" href="#projects">Projects</a>` : ""}
+      <a class="pop" href="#education">Education</a>
+      <a class="pop" href="#contact">Contact</a>
+      <a class="resume pop" href="${esc(C.resume.file)}" download title="Download resume (PDF)"><i></i><i></i><i></i><i></i><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v7.5M3.6 5.8 7 9.2l3.4-3.4M2 12.5h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Resume</span><span class="resume-tag" aria-hidden="true">${esc(C.resume.tag)}</span></a>
     </nav>
 
     <main id="main">
       <section class="intro" aria-label="About">
-        ${C.intro.map((p) => `<p>${esc(p)}</p>`).join("\n        ")}
+        ${C.intro.map((p) => `<p>${rich(p)}</p>`).join("\n        ")}
       </section>
 
       <section id="skills" aria-labelledby="skills-h">
@@ -213,7 +246,7 @@ function buildResume() {
   if (k.linkedin) links.push(link(k.linkedin, urlLabel(k.linkedin)));
   if (k.github) links.push(link(k.github, urlLabel(k.github)));
 
-  const list = (pts) => (pts && pts.length ? `<ul>${pts.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : "");
+  const list = (pts) => (pts && pts.length ? `<ul>${pts.map((p) => `<li>${esc(plain(p))}</li>`).join("")}</ul>` : "");
   const stackLine = (st) => (st && st.length ? `<p class="tech">${st.map((i) => esc(i.n)).join(" · ")}</p>` : "");
 
   return `<!doctype html>
@@ -264,7 +297,7 @@ function buildResume() {
   ${links.length ? `<p class="links">${links.map((b) => `<span>${b}</span>`).join("")}</p>` : ""}
 
   <h2>Professional summary</h2>
-  <div class="summary">${C.intro.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+  <div class="summary">${C.intro.map((p) => `<p>${esc(plain(p))}</p>`).join("")}</div>
 
   <h2>Technical skills</h2>
   <dl class="skills">${C.skills.map((g) => `<dt>${esc(g.group)}</dt><dd>${g.items.map((i) => esc(i.n)).join(", ")}</dd>`).join("")}</dl>
