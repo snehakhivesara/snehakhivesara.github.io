@@ -1,10 +1,10 @@
 /*
- * ============================================================
+ * 
  *  RESUME CONTENT — AngularJS version
  *  Edit this file, then run:  node build.js
  *  That regenerates index.html and resume.html.
  *  Empty strings / empty lists are simply hidden.
- * ============================================================
+ * 
  */
 const cypress = { n: "Cypress", c: "#17202c", ink: "#fff", cd: "#69d3a7", inkd: "#111" };
 const playwright = { n: "Playwright", c: "#2ead33", ink: "#fff" };
@@ -12,8 +12,6 @@ const playwright = { n: "Playwright", c: "#2ead33", ink: "#fff" };
 module.exports = {
   name: "Sneha Khivesara",
   title: "Senior AngularJS Developer",
-  // Words that take turns in the title on the website (first one must appear in title)
-  titleSwap: ["AngularJS", "JavaScript", "UI"],
   subtitle: "Front-End Engineer",
   location: "Pune, India",
 
@@ -28,8 +26,8 @@ module.exports = {
   },
 
   intro: [
-    "I am a front-end developer with ==8+ years== of experience building enterprise web applications, interactive interfaces and reusable components with AngularJS, JavaScript, jQuery, HTML5 and SCSS. Most of that work has been on digital authoring and learning products.",
-    "Today I am a Senior Product Engineer at BookIT Digital Technologies in Pune, building Carnegie Learning content on the KITABOO Authoring platform. On my own, I designed and built an end-to-end test automation platform for KITABOO Authoring that covers ==60+ components==, and I use AI-assisted tools in my daily work.",
+    "I am a front-end developer with 8+ years of experience building enterprise web applications, interactive interfaces and reusable components with AngularJS, JavaScript, jQuery, HTML5 and SCSS. Most of that work has been on digital authoring and learning products.",
+    "Today I am a Senior Product Engineer at BookIT Digital Technologies in Pune, building Carnegie Learning content on the KITABOO Authoring platform. On my own, I designed and built an end-to-end test automation platform for KITABOO Authoring that covers 60+ components, and I use AI-assisted tools in my daily work.",
   ],
 
   skills: [
@@ -143,7 +141,7 @@ module.exports = {
       ],
       points: [
         "Designed and built, on my own, an end-to-end test automation platform for the KITABOO Authoring Tool, with a four-tier architecture: module, component, platform and end-to-end tests.",
-        "Automated ==60+ authoring components== across ==about 90 Cypress specs==, using reusable selectors, custom commands, test data and standard workflows.",
+        "Automated 60+ authoring components across about 90 Cypress specs, using reusable selectors, custom commands, test data and standard workflows.",
         "Built a browser dashboard for targeted runs with live progress, screenshots and downloadable HTML, JSON and PDF reports.",
         "Added Jira-driven test generation, QC test-case traceability, run history and parallel/sharded execution.",
       ],
