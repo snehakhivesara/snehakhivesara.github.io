@@ -52,18 +52,21 @@ function buildSite() {
     )
     .join("");
 
+  const proj = (p, n) => `
+          <div class="project">
+            <p class="project-no">Project ${n}</p>
+            <h4>${esc(p.name)}</h4>
+            ${p.role ? `<p class="org">${esc(p.role)}</p>` : ""}${p.about ? `
+            <p class="about">${esc(p.about)}</p>` : ""}${p.stack && p.stack.length ? `
+            <div class="stack"><span class="stack-label">Stack</span><ul class="chips">${p.stack.map(chip).join("")}</ul></div>` : ""}
+            <ul class="points">
+              ${p.points.map((x) => `<li>${rich(x)}</li>`).join("\n              ")}
+            </ul>${p.impact ? `
+            <p class="impact"><span class="impact-label">Impact</span>${rich(p.impact)}</p>` : ""}
+          </div>`;
+
   const work = C.work
     .map((w) => {
-      const stack = w.stack && w.stack.length
-        ? `
-          <div class="stack"><span class="stack-label">Stack</span><ul class="chips">${w.stack.map(chip).join("")}</ul></div>`
-        : "";
-      const points = w.points && w.points.length
-        ? `
-          <ul class="points">
-            ${w.points.map((p) => `<li>${rich(p)}</li>`).join("\n            ")}
-          </ul>`
-        : "";
       const notes = w.highlights && w.highlights.length
         ? `
           <div class="note-rail" aria-hidden="true"><aside class="note"><p class="note-title">Highlights</p><ul>${w.highlights
@@ -71,10 +74,9 @@ function buildSite() {
             .join("")}</ul></aside></div>`
         : "";
       return `
-        <article class="role">
-          <div class="role-head"><h3>${esc(w.role)}</h3><p class="dates">${esc(w.dates)}</p></div>
-          <p class="org">${esc(w.org)}</p>${w.about ? `
-          <p class="about">${esc(w.about)}</p>` : ""}${stack}${points}${notes}
+        <article class="role company">
+          <div class="role-head"><h3>${esc(w.org)}${w.location ? ` <span class="loc">· ${esc(w.location)}</span>` : ""}</h3></div>
+          <div class="role-head title-row"><p class="job">${esc(w.role)}</p><p class="dates">${esc(w.dates)}</p></div>${(w.projects || []).map((p, k) => proj(p, k + 1)).join("")}${notes}
         </article>`;
     })
     .join("");
@@ -92,12 +94,24 @@ function buildSite() {
     .join("");
   const hasProjects = projects.length > 0;
 
+  const recognition = (C.recognition || [])
+    .map(
+      (r) => `
+        <article class="school">
+          <div class="role-head"><h3>${esc(r.title)}</h3>${r.year ? `<p class="dates">${esc(r.year)}</p>` : ""}</div>
+          <p class="org">${esc(r.by)}</p>${r.note ? `
+          <p class="about">${esc(r.note)}</p>` : ""}
+        </article>`
+    )
+    .join("");
+
   const education = C.education
     .map(
       (e) => `
         <article class="school">
           <div class="role-head"><h3>${esc(e.degree)}</h3>${e.years ? `<p class="dates">${esc(e.years)}</p>` : ""}</div>
-          <p class="org">${esc(e.school)}</p>
+          <p class="org">${esc(e.school)}</p>${e.note ? `
+          <p class="about">${esc(e.note)}</p>` : ""}
         </article>`
     )
     .join("");
@@ -162,7 +176,8 @@ function buildSite() {
       <a href="#skills">Skills</a>
       <a href="#work">Work</a>${hasProjects ? `
       <a href="#projects">Projects</a>` : ""}
-      <a href="#education">Education</a>
+${recognition ? `      <a href="#recognition">Recognition</a>
+` : ""}      <a href="#education">Education</a>
       <a href="#contact">Contact</a>
       <span class="nav-ink" aria-hidden="true"></span>
       <a class="resume" href="${esc(C.resume.file)}" download title="Download resume (PDF)"><i></i><i></i><i></i><i></i><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v7.5M3.6 5.8 7 9.2l3.4-3.4M2 12.5h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Resume</span><span class="resume-tag" aria-hidden="true">${esc(C.resume.tag)}</span></a>
@@ -187,8 +202,12 @@ ${hasProjects ? `      <section id="projects" aria-labelledby="projects-h">
         <h2 id="projects-h">Projects</h2>${projects}
       </section>
 
+` : ""}${recognition ? `      <section id="recognition" aria-labelledby="recognition-h">
+        <h2 id="recognition-h">Recognition</h2>${recognition}
+      </section>
+
 ` : ""}      <section id="education" aria-labelledby="education-h">
-        <h2 id="education-h">Education</h2>${education}
+        <h2 id="education-h">${esc(C.educationTitle || "Education")}</h2>${education}
       </section>
 
       <section id="contact" aria-labelledby="contact-h">
@@ -216,11 +235,18 @@ function buildResume() {
   if (k.phone) bits.push(link(`tel:${k.phone.replace(/[^+\d]/g, "")}`, k.phone));
   bits.push(esc(C.location));
   const links = [];
-  if (C.siteUrl) links.push(`<strong>Portfolio:</strong> ${link(C.siteUrl, urlLabel(C.siteUrl))}`);
   if (k.linkedin) links.push(link(k.linkedin, urlLabel(k.linkedin)));
   if (k.github) links.push(link(k.github, urlLabel(k.github)));
+  // Optional QR code: portfolio-qr.svg next to this file (see README)
+  const qrFile = path.join(dir, "portfolio-qr.svg");
+  const qr = C.siteUrl && fs.existsSync(qrFile)
+    ? `<a class="qr" href="${esc(C.siteUrl)}"><img src="portfolio-qr.svg" alt="QR code for ${esc(urlLabel(C.siteUrl))}"><span>Scan for portfolio</span></a>`
+    : "";
+  const portfolio = C.siteUrl
+    ? `<div class="pf"><span class="pf-label">Portfolio</span><a class="pf-link" href="${esc(C.siteUrl)}">${esc(urlLabel(C.siteUrl))} <span class="pf-arrow">↗</span></a>${C.portfolioBlurb ? `<span class="pf-blurb">${esc(C.portfolioBlurb)}</span>` : ""}</div>`
+    : "";
 
-  const list = (pts) => (pts && pts.length ? `<ul>${pts.map((p) => `<li>${esc(plain(p))}</li>`).join("")}</ul>` : "");
+  const list = (pts) => (pts && pts.length ? `<ul>${pts.map((p) => p.startsWith("__IMPACT__") ? `<li class="imp"><strong>Impact:</strong> ${esc(plain(p.slice(10)))}</li>` : `<li>${esc(plain(p))}</li>`).join("")}</ul>` : "");
   const stackLine = (st) => (st && st.length ? `<p class="tech">${st.map((i) => esc(i.n)).join(" · ")}</p>` : "");
 
   return `<!doctype html>
@@ -243,12 +269,34 @@ function buildResume() {
   .tagline .sep { color: #b9b4a8; }
   .contact, .links { margin: 3pt 0 0; color: var(--muted); font-size: 8.9pt; }
   .contact span + span::before, .links span + span::before { content: "  ·  "; color: #b9b4a8; white-space: pre; }
-  .links strong { color: var(--accent); font-weight: 600; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10pt; }
+  .qr { display: flex; flex-direction: column; align-items: center; gap: 1.5pt; text-decoration: none; }
+  .qr img { width: 19mm; height: 19mm; display: block; }
+  .qr span { font: 6.3pt var(--mono); color: var(--muted); letter-spacing: 0.04em; }
+  .pf { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 7pt; margin-top: 6pt; padding: 4pt 7pt;
+        border-left: 2pt solid var(--accent); background: #f8f1ec; }
+  .pf-label { font: 600 7.4pt var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+  .pf-link { font-weight: 700; font-size: 10pt; color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 1.5pt; }
+  .pf-arrow { color: var(--accent); text-decoration: none; display: inline-block; }
+  .pf-blurb { color: var(--muted); font-size: 8.6pt; }
+  h3 a { text-decoration: none; }
+  .edu + .edu, .edu-note + .edu { margin-top: 2pt; }
+  .company + .company { margin-top: 7pt; }
+  .company > .head h3 { font-size: 10.3pt; }
+  .job { font-weight: 600; }
+  .proj { margin-top: 4pt; }
+  .ptitle { font-weight: 700; font-size: 9.6pt; }
+  .ptitle a { text-decoration: none; }
+  .pno { color: var(--accent); }
+  li.imp::marker { color: var(--accent); }
+  .rec { margin-top: 0; }
+  .edu-note { color: var(--muted); font-size: 8.8pt; }
+  h3 .ext { color: var(--accent); font-weight: 400; font-size: 8.5pt; }
   h2 { margin: 8pt 0 4pt; padding-top: 4pt; border-top: 0.75pt solid var(--rule);
        font: 600 7.8pt/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
   p { margin: 0; }
   .summary p + p { margin-top: 2.5pt; }
-  .skills { display: grid; grid-template-columns: 19mm 1fr; gap: 1pt 6pt; margin: 0; }
+  .skills { display: grid; grid-template-columns: 29mm 1fr; gap: 1pt 6pt; margin: 0; }
   .skills dt { color: var(--muted); }
   .skills dd { margin: 0; }
   .role + .role { margin-top: 5pt; }
@@ -265,10 +313,16 @@ function buildResume() {
 </style>
 </head>
 <body>
-  <h1>${esc(C.name)}</h1>
-  <p class="tagline"><strong>${esc(C.title)}</strong><span class="sep"> / </span>${esc(C.subtitle)}</p>
-  <p class="contact">${bits.map((b) => `<span>${b}</span>`).join("")}</p>
-  ${links.length ? `<p class="links">${links.map((b) => `<span>${b}</span>`).join("")}</p>` : ""}
+  <div class="top">
+    <div>
+      <h1>${esc(C.name)}</h1>
+      <p class="tagline"><strong>${esc(C.title)}</strong><span class="sep"> / </span>${esc(C.subtitle)}</p>
+      <p class="contact">${bits.map((b) => `<span>${b}</span>`).join("")}</p>
+      ${links.length ? `<p class="links">${links.map((b) => `<span>${b}</span>`).join("")}</p>` : ""}
+    </div>
+    ${qr}
+  </div>
+  ${portfolio}
 
   <h2>Professional summary</h2>
   <div class="summary">${C.intro.map((p) => `<p>${esc(plain(p))}</p>`).join("")}</div>
@@ -279,29 +333,31 @@ function buildResume() {
   <h2>Professional experience</h2>
   ${C.work
     .map(
-      (w) => `<div class="role">
-    <div class="head"><h3>${esc(w.role)} <span class="org">· ${esc(w.org)}</span></h3><span class="dates">${esc(w.dates)}</span></div>
-    ${w.about ? `<p class="about">${esc(w.about)}</p>` : ""}
-    ${list(w.points)}
+      (w) => `<div class="company">
+    <div class="head"><h3>${esc(w.org)}${w.location ? `, ${esc(w.location)}` : ""}</h3></div>
+    <div class="head"><span class="job">${esc(w.role)}</span><span class="dates">${esc(w.dates)}</span></div>
+    ${(w.projects || [])
+      .map(
+        (p, k) => `<div class="proj">
+      <p class="ptitle"><span class="pno">Project ${k + 1}:</span> ${C.siteUrl ? `<a href="${esc(C.siteUrl)}#work">${esc(p.name)}</a>` : esc(p.name)}${p.role ? ` <span class="org">| ${esc(p.role)}</span>` : ""}</p>
+      ${stackLine(p.stack)}
+      ${list(p.points.concat(p.impact ? ["__IMPACT__" + p.impact] : []))}
+    </div>`
+      )
+      .join("")}
   </div>`
     )
     .join("\n  ")}
 
-  ${(C.projects || []).length ? `<h2>Key projects</h2>
-  ${C.projects
-    .map(
-      (p) => `<div class="role">
-    <div class="head"><h3>${esc(p.name)} ${p.meta ? `<span class="org">· ${esc(p.meta)}</span>` : ""}</h3></div>
-    ${stackLine(p.stack)}
-    ${list(p.points)}
-  </div>`
-    )
-    .join("\n  ")}` : ""}
+  ${(C.recognition || []).length ? `<h2>Awards and recognition</h2>
+  <ul class="rec">${C.recognition
+    .map((r) => `<li><strong>${esc(r.title)}</strong> – ${esc(r.by)}${r.year ? `, ${esc(r.year)}` : ""}${r.note ? `<br><span class="edu-note">${esc(r.note)}</span>` : ""}</li>`)
+    .join("")}</ul>` : ""}
 
-  <h2>Education</h2>
+  <h2>${esc(C.educationTitle || "Education")}</h2>
   ${C.education
     .map(
-      (e) => `<div class="head"><span><strong>${esc(e.degree)}</strong> <span class="org">· ${esc(e.school)}</span></span>${e.years ? `<span class="dates">${esc(e.years)}</span>` : ""}</div>`
+      (e) => `<div class="head edu"><span><strong>${esc(e.degree)}</strong> <span class="org">· ${esc(e.school)}</span></span>${e.years ? `<span class="dates">${esc(e.years)}</span>` : ""}</div>${e.note ? `<p class="edu-note">${esc(e.note)}</p>` : ""}`
     )
     .join("\n  ")}
 </body>
